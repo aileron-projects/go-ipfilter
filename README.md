@@ -4,11 +4,9 @@
 
 [![Release](https://img.shields.io/github/v/release/aileron-projects/go-ipfilter?sort=semver)](https://github.com/aileron-projects/go-ipfilter/releases)
 [![Reference](https://pkg.go.dev/badge/github.com/aileron-projects/go-ipfilter.svg)](https://pkg.go.dev/github.com/aileron-projects/go-ipfilter)
-[![DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/aileron-projects/go-ipfilter)
 [![Test](https://github.com/aileron-projects/go-ipfilter/actions/workflows/test.yaml/badge.svg)](https://github.com/aileron-projects/go-ipfilter/actions/workflows/test.yaml)
-
-[![Insights](https://badgen.net/badge/Insights/open%2Fsource%2Finsights/cyan)](https://deps.dev/go/github.com%2Faileron-projects%2Fgo-ipfilter)
-[![Insights](https://badgen.net/badge/Insights/OSS%2FInsight/orange)](https://ossinsight.io/analyze/aileron-projects/go-ipfilter)
+[![Wiki](https://img.shields.io/badge/-DeepWiki-grey?logo=github)](https://deepwiki.com/aileron-projects/go-ipfilter)
+[![Insights](https://img.shields.io/badge/-OSS%20Insights-grey?logo=github)](https://deps.dev/go/github.com%2Faileron-projects%2Fgo-ipfilter)
 
 </div>
 
@@ -18,124 +16,104 @@
 
 ## Features
 
-- IP whitelist: `Whitelist`
-- IP blacklist: `Blacklist`
-- CIDR, or subnet, supported
-- IPv4, IPv6 supported
-- net.Listener wrappers (`WhitelistListener`, `BlacklistListener`)
-- Fast (trie tree algorithm)
-- Intuitive interface
-- Zero dependency
+- IP whitelist (`Whitelist`) and blacklist (`Blacklist`)
+- IPv4 and IPv6, single addresses and CIDR prefixes
+- `net.Listener` wrappers that drop connections from disallowed IPs
+- Fast lookup with a binary trie, zero allocations per check
+- No third-party dependencies (standard library only)
 
-## Usages
+## Installation
 
-### IP whitelist
+```sh
+go get github.com/aileron-projects/go-ipfilter
+```
+
+Requires Go 1.26 or later (see [go.mod](./go.mod)).
+
+## Quick start
+
+### Whitelist
 
 ```go
 wl := ipfilter.NewWhitelist()
-
-// Add in netip.Prefix
-wl.AllowPrefix(netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("192.168.1.1/16"))
-
-// Add in netip.Addr
-wl.AllowAddr(netip.MustParseAddr("127.0.0.1"), netip.MustParseAddr("192.168.1.1"))
-
-// Add in string
-err := wl.Allow("127.0.0.1", "192.168.1.1/16")
-if err != nil {
-  panic(err)
+if err := wl.Allow("127.0.0.1", "192.168.0.0/16", "fd00::/48"); err != nil {
+    log.Fatal(err)
 }
 
-fmt.Println(wl.Allowed("127.0.0.1"))   // true
-fmt.Println(wl.Allowed("127.0.0.2"))   // false
-fmt.Println(wl.Allowed("192.168.1.1")) // true
-fmt.Println(wl.Allowed("192.168.2.2")) // true
-fmt.Println(wl.Allowed("a.b.c.z"))     // false
+wl.Allowed("127.0.0.1")   // true
+wl.Allowed("192.168.2.2") // true
+wl.Allowed("10.0.0.1")    // false
+wl.Allowed("fd00::1")     // true
 ```
 
-### IP blacklist
+### Blacklist
 
 ```go
 bl := ipfilter.NewBlacklist()
-
-// Add in netip.Prefix
-bl.DisallowPrefix(netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("192.168.1.1/16"))
-
-// Add in netip.Addr
-bl.DisallowAddr(netip.MustParseAddr("127.0.0.1"), netip.MustParseAddr("192.168.1.1"))
-
-// Add in string
-err := bl.Disallow("127.0.0.1", "192.168.1.1/16")
-if err != nil {
-  panic(err)
+if err := bl.Disallow("127.0.0.1", "192.168.0.0/16"); err != nil {
+    log.Fatal(err)
 }
 
-fmt.Println(wl.Allowed("127.0.0.1"))   // false
-fmt.Println(wl.Allowed("127.0.0.2"))   // true
-fmt.Println(wl.Allowed("192.168.1.1")) // false
-fmt.Println(wl.Allowed("192.168.2.2")) // false
-fmt.Println(wl.Allowed("a.b.c.z"))     // false
+bl.Allowed("127.0.0.1")   // false
+bl.Allowed("192.168.2.2") // false
+bl.Allowed("10.0.0.1")    // true
 ```
 
-### IP filter for listener
+### Listener
 
-Use `ipfilter.WhitelistListener` or `ipfilter.BlacklistListener` to obtain a net lister with ip whitelist and blacklist.
-
-The following example uses a whitelist.
+`WhitelistListener` and `BlacklistListener` wrap a `net.Listener`.
+Connections from disallowed remote IPs are closed immediately after `Accept`.
 
 ```go
 ln, err := net.Listen("tcp", ":8080")
 if err != nil {
-  panic(err)
+    log.Fatal(err)
 }
 
-// NG >>> curl --interface 127.0.0.1 http://localhost:8080
-// OK >>> curl --interface 127.0.0.2 http://localhost:8080
-// OK >>> curl --interface 127.0.0.3 http://localhost:8080
-ln, err = ipfilter.WhitelistListener(ln, "127.0.0.2", "127.0.0.3")
+ln, err = ipfilter.WhitelistListener(ln, "127.0.0.0/8", "::1")
 if err != nil {
-  panic(err)
+    log.Fatal(err)
 }
 
-svr := &http.Server{
-  Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-    fmt.Fprintln(w, "Hello Gopher!!")
-  }),
-}
-
-log.Println("server starting at ", ln.Addr().String())
-if err := svr.Serve(ln); err != nil {
-  panic(err)
-}
+log.Fatal(http.Serve(ln, handler))
 ```
+
+## Behavior
+
+- Each list method has three variants for different input types:
+
+  | Input            | Whitelist     | Blacklist        |
+  | :--------------- | :------------ | :--------------- |
+  | `string`         | `Allow`       | `Disallow`       |
+  | `netip.Addr`     | `AllowAddr`   | `DisallowAddr`   |
+  | `netip.Prefix`   | `AllowPrefix` | `DisallowPrefix` |
+
+  Checks use `Allowed(string)` or `AllowedAddr(netip.Addr)`.
+- Strings containing `/` are parsed as CIDR prefixes, others as addresses.
+  `Allow` and `Disallow` return the first parse error.
+- `/0` matches all addresses of that family: `0.0.0.0/0` for IPv4, `::/0` for IPv6.
+  IPv4 and IPv6 are matched separately.
+- Invalid addresses passed to `Allowed` are always rejected, also by `Blacklist`.
+- Lists are not locked internally. Add all entries before checking addresses concurrently.
 
 ## Docs & Examples
 
-- GoDoc: <https://pkg.go.dev/github.com/aileron-projects/go-ipfilter>
-- Examples:
-  - [example_test.go](./example_test.go)
-  - IP whitelist: [examples/whitelist/](./examples/whitelist/)
-  - IP blacklist: [examples/blacklist/](./examples/blacklist/)
-  - HTTP server or Listener with whitelist: [examples/whitelist-server/](./examples/whitelist-server/)
-  - HTTP server or Listener with blacklist: [examples/blacklist-server/](./examples/blacklist-server/)
+- [GoDoc](https://pkg.go.dev/github.com/aileron-projects/go-ipfilter)
+- [example_test.go](./example_test.go)
+- [examples/whitelist/](./examples/whitelist/): IP whitelist
+- [examples/blacklist/](./examples/blacklist/): IP blacklist
+- [examples/whitelist-server/](./examples/whitelist-server/): HTTP server with a whitelist listener
+- [examples/blacklist-server/](./examples/blacklist-server/): HTTP server with a blacklist listener
 
 ## Benchmarks
 
-This benchmark shows the performance of worst case senarios.
-
-See the [benchmark_test.go](./benchmark_test.go) for details.
-
-```txt
-goos: windows
-goarch: amd64
-cpu: 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz
-
-BenchmarkWhitelist_ipv4-8   18551698    67.41 ns/op   0 B/op   0 allocs/op
-BenchmarkBlacklist_ipv4-8   18852510    68.24 ns/op   0 B/op   0 allocs/op
-BenchmarkWhitelist_ipv6-8    4235488   273.0  ns/op   0 B/op   0 allocs/op
-BenchmarkBlacklist_ipv6-8    3790411   294.5  ns/op   0 B/op   0 allocs/op
-```
+Run `go test -bench . -benchmem` to measure on your machine.
+See [benchmark_test.go](./benchmark_test.go) for the worst-case scenarios being measured.
 
 ## References
 
-- <https://en.wikipedia.org/wiki/Trie>
+- [Wikipedia: Trie](https://en.wikipedia.org/wiki/Trie)
+
+## License
+
+[Apache License 2.0](./LICENSE)
