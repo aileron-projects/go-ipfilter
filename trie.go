@@ -1,19 +1,19 @@
 package ipfilter
 
-// trieNode is the node for trie trees.
-// Here, trie tree is for ip whitelist and blacklist.
+// trieNode is a node of a binary trie.
+// The trie is used for the IP whitelist and blacklist.
 // See https://en.wikipedia.org/wiki/Trie.
 type trieNode struct {
 	children [2]*trieNode
 	isSubnet bool
 }
 
-// rootNode is the root node for a trie tree.
+// rootNode is the root node of a trie.
 type rootNode trieNode
 
-// add adds ip address with or without subnet with the bits.
-// It ignores ips with invalid bits.
-// "<ipv4>/0" or "<ipv6>/0" matches all ip addresses.
+// add adds the prefix of ip with the given length in bits to the trie.
+// It does nothing if bits is out of range.
+// With bits 0 ("<IPv4>/0" or "<IPv6>/0"), it matches all IP addresses.
 func (n *rootNode) add(bits int, ip []byte) {
 	if bits < 0 || bits > len(ip)*8 {
 		return // Invalid bits.
@@ -42,6 +42,7 @@ Loop:
 	node.isSubnet = true
 }
 
+// contains reports whether ip matches any prefix in the trie.
 func (n *rootNode) contains(ip []byte) bool {
 	node := (*trieNode)(n)
 	for _, b := range ip {

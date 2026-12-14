@@ -18,13 +18,13 @@ func BenchmarkWhitelist_ipv4(b *testing.B) {
 }
 
 func BenchmarkBlacklist_ipv4(b *testing.B) {
-	wl := NewBlacklist()
-	wl.DisallowPrefix(randomIPv4(10000)...)
-	wl.DisallowPrefix(randomIPv6(10000)...)
-	wl.Disallow("255.255.255.255/32")
+	bl := NewBlacklist()
+	bl.DisallowPrefix(randomIPv4(10000)...)
+	bl.DisallowPrefix(randomIPv6(10000)...)
+	bl.Disallow("255.255.255.255/32")
 	b.ResetTimer()
 	for b.Loop() {
-		_ = wl.Allowed("255.255.255.255") // Always disallowed
+		_ = bl.Allowed("255.255.255.255") // Always disallowed
 	}
 }
 
@@ -40,13 +40,13 @@ func BenchmarkWhitelist_ipv6(b *testing.B) {
 }
 
 func BenchmarkBlacklist_ipv6(b *testing.B) {
-	wl := NewBlacklist()
-	wl.DisallowPrefix(randomIPv4(10000)...)
-	wl.DisallowPrefix(randomIPv6(10000)...)
-	wl.Disallow("ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff/128")
+	bl := NewBlacklist()
+	bl.DisallowPrefix(randomIPv4(10000)...)
+	bl.DisallowPrefix(randomIPv6(10000)...)
+	bl.Disallow("ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff/128")
 	b.ResetTimer()
 	for b.Loop() {
-		_ = wl.Allowed("ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff") // Always disallowed
+		_ = bl.Allowed("ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff") // Always disallowed
 	}
 }
 

@@ -93,8 +93,8 @@ log.Fatal(http.Serve(ln, handler))
   `Allow` and `Disallow` return the first parse error.
 - `/0` matches all addresses of that family: `0.0.0.0/0` for IPv4, `::/0` for IPv6.
   IPv4 and IPv6 are matched separately.
-- Invalid addresses passed to `Allowed` are always rejected, also by `Blacklist`.
-- Lists are not locked internally. Add all entries before checking addresses concurrently.
+- Invalid addresses passed to `Allowed` are always rejected, even by `Blacklist`.
+- Adding entries is not safe for concurrent use. Add all entries before checking addresses concurrently.
 
 ## Docs & Examples
 

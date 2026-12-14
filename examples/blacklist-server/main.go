@@ -29,7 +29,7 @@ func main() {
 		}),
 	}
 
-	log.Println("server starting at ", ln.Addr().String())
+	log.Println("server starting at", ln.Addr().String())
 	if err := svr.Serve(ln); err != nil {
 		panic(err)
 	}

@@ -10,13 +10,13 @@ import (
 func main() {
 	wl := ipfilter.NewWhitelist()
 
-	// Add in netip.Prefix
+	// Add as netip.Prefix
 	wl.AllowPrefix(netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("192.168.1.1/16"))
 
-	// Add in netip.Addr
+	// Add as netip.Addr
 	wl.AllowAddr(netip.MustParseAddr("127.0.0.1"), netip.MustParseAddr("192.168.1.1"))
 
-	// Add in string
+	// Add as string
 	err := wl.Allow("127.0.0.1", "192.168.1.1/16")
 	if err != nil {
 		panic(err)

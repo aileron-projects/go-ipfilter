@@ -5,20 +5,19 @@ import (
 	"strings"
 )
 
-// addrList is the IPv4 and IPv6 address list.
+// addrList is a list of IPv4 and IPv6 addresses.
 type addrList struct {
 	ipV4 *rootNode
 	ipV6 *rootNode
 }
 
 // add adds addresses to the list.
-// When an address contains "/" it will be parsed with [net/netip.ParsePrefix],
-// others will be parsed with [net/netip.ParseAddr].
-// Given addresses must be in valid form for the functions.
-// If parsing an address encounters an error, add immediately returns
-// the error without processing the remaining addresses.
-// When using CIDR, "/0" matches to all IPs and "<IPv4>/32" or "<IPv6>/128"
-// matches to the only specified IP.
+// Addresses containing "/" are parsed with [net/netip.ParsePrefix],
+// and others with [net/netip.ParseAddr].
+// If an address fails to parse, add returns the error immediately
+// without processing the remaining addresses.
+// In CIDR notation, "/0" matches all IPs of that family, and "<IPv4>/32"
+// or "<IPv6>/128" matches only the specified IP.
 func (l *addrList) add(addrs ...string) error {
 	for _, addr := range addrs {
 		if strings.Contains(addr, "/") {
@@ -38,8 +37,8 @@ func (l *addrList) add(addrs ...string) error {
 	return nil
 }
 
-// addPrefix adds ipv4 and ipv6 addresses.
-// Invalid, non-ipv4 nor non-ipv6, addresses are ignored.
+// addPrefix adds IPv4 and IPv6 prefixes.
+// Invalid prefixes (neither IPv4 nor IPv6) are ignored.
 func (l *addrList) addPrefix(pfs ...netip.Prefix) {
 	for _, pf := range pfs {
 		addr := pf.Addr()
@@ -51,13 +50,13 @@ func (l *addrList) addPrefix(pfs ...netip.Prefix) {
 			v6 := addr.As16()
 			l.ipV6.add(pf.Bits(), v6[:])
 		default:
-			continue // ignore invalids
+			continue // Ignore invalid ones.
 		}
 	}
 }
 
-// addAddr adds ipv4 and ipv6 addresses.
-// Invalid, non-ipv4 nor non-ipv6, addresses are ignored.
+// addAddr adds IPv4 and IPv6 addresses.
+// Invalid addresses (neither IPv4 nor IPv6) are ignored.
 func (l *addrList) addAddr(addrs ...netip.Addr) {
 	for _, addr := range addrs {
 		switch {
@@ -68,13 +67,13 @@ func (l *addrList) addAddr(addrs ...netip.Addr) {
 			v6 := addr.As16()
 			l.ipV6.add(128, v6[:])
 		default:
-			continue // ignore invalids
+			continue // Ignore invalid ones.
 		}
 	}
 }
 
 // NewWhitelist returns a new instance of [Whitelist].
-// [Whitelist] checks IPv4 and IPv6 addresses with whitelist.
+// [Whitelist] checks IPv4 and IPv6 addresses against the whitelist.
 func NewWhitelist() *Whitelist {
 	return &Whitelist{
 		whitelist: &addrList{
@@ -90,31 +89,30 @@ type Whitelist struct {
 }
 
 // Allow adds addresses to the whitelist.
-// When an address contains "/" it will be parsed with [net/netip.ParsePrefix],
-// others will be parsed with [net/netip.ParseAddr].
-// Given addresses must be in valid form for the functions.
-// If parsing an address encounters an error, add immediately returns
-// the error without processing the remaining addresses.
-// When using CIDR, "/0" matches to all IPs and "<IPv4>/32" or "<IPv6>/128"
-// matches to the only specified IP.
+// Addresses containing "/" are parsed with [net/netip.ParsePrefix],
+// and others with [net/netip.ParseAddr].
+// If an address fails to parse, Allow returns the error immediately
+// without processing the remaining addresses.
+// In CIDR notation, "/0" matches all IPs of that family, and "<IPv4>/32"
+// or "<IPv6>/128" matches only the specified IP.
 func (wl *Whitelist) Allow(addrs ...string) error {
 	return wl.whitelist.add(addrs...)
 }
 
-// AllowPrefix adds ipv4 and ipv6 addresses to the whitelist.
-// Invalid, non-ipv4 nor non-ipv6, addresses are ignored.
+// AllowPrefix adds IPv4 and IPv6 prefixes to the whitelist.
+// Invalid prefixes (neither IPv4 nor IPv6) are ignored.
 func (wl *Whitelist) AllowPrefix(addrs ...netip.Prefix) {
 	wl.whitelist.addPrefix(addrs...)
 }
 
-// AllowAddr adds ipv4 and ipv6 addresses to the whitelist.
-// Invalid, non-ipv4 nor non-ipv6, addresses are ignored.
+// AllowAddr adds IPv4 and IPv6 addresses to the whitelist.
+// Invalid addresses (neither IPv4 nor IPv6) are ignored.
 func (wl *Whitelist) AllowAddr(addrs ...netip.Addr) {
 	wl.whitelist.addAddr(addrs...)
 }
 
-// Allowed returns if the addr is allowed by the whitelist.
-// Both IPv4 and IPv6 are accepted.
+// Allowed reports whether ip is allowed by the whitelist.
+// Both IPv4 and IPv6 are accepted. Invalid IPs are not allowed.
 func (wl *Whitelist) Allowed(ip string) bool {
 	addr, err := netip.ParseAddr(ip)
 	if err != nil {
@@ -123,7 +121,7 @@ func (wl *Whitelist) Allowed(ip string) bool {
 	return wl.AllowedAddr(addr)
 }
 
-// AllowedAddr returns if the addr is allowed by the whitelist.
+// AllowedAddr reports whether addr is allowed by the whitelist.
 // Both IPv4 and IPv6 are accepted.
 func (wl *Whitelist) AllowedAddr(addr netip.Addr) bool {
 	switch {
@@ -138,7 +136,7 @@ func (wl *Whitelist) AllowedAddr(addr netip.Addr) bool {
 }
 
 // NewBlacklist returns a new instance of [Blacklist].
-// [Blacklist] checks IPv4 and IPv6 addresses with blacklist.
+// [Blacklist] checks IPv4 and IPv6 addresses against the blacklist.
 func NewBlacklist() *Blacklist {
 	return &Blacklist{
 		blacklist: &addrList{
@@ -154,31 +152,30 @@ type Blacklist struct {
 }
 
 // Disallow adds addresses to the blacklist.
-// When an address contains "/" it will be parsed with [net/netip.ParsePrefix],
-// others will be parsed with [net/netip.ParseAddr].
-// Given addresses must be in valid form for the functions.
-// If parsing an address encounters an error, add immediately returns
-// the error without processing the remaining addresses.
-// When using CIDR, "/0" matches to all IPs and "<IPv4>/32" or "<IPv6>/128"
-// matches to the only specified IP.
+// Addresses containing "/" are parsed with [net/netip.ParsePrefix],
+// and others with [net/netip.ParseAddr].
+// If an address fails to parse, Disallow returns the error immediately
+// without processing the remaining addresses.
+// In CIDR notation, "/0" matches all IPs of that family, and "<IPv4>/32"
+// or "<IPv6>/128" matches only the specified IP.
 func (bl *Blacklist) Disallow(addrs ...string) error {
 	return bl.blacklist.add(addrs...)
 }
 
-// DisallowPrefix adds ipv4 and ipv6 addresses to the blacklist.
-// Invalid, non-ipv4 nor non-ipv6, addresses are ignored.
+// DisallowPrefix adds IPv4 and IPv6 prefixes to the blacklist.
+// Invalid prefixes (neither IPv4 nor IPv6) are ignored.
 func (bl *Blacklist) DisallowPrefix(addrs ...netip.Prefix) {
 	bl.blacklist.addPrefix(addrs...)
 }
 
-// DisallowAddr adds ipv4 and ipv6 addresses to the blacklist.
-// Invalid, non-ipv4 nor non-ipv6, addresses are ignored.
+// DisallowAddr adds IPv4 and IPv6 addresses to the blacklist.
+// Invalid addresses (neither IPv4 nor IPv6) are ignored.
 func (bl *Blacklist) DisallowAddr(addrs ...netip.Addr) {
 	bl.blacklist.addAddr(addrs...)
 }
 
-// Allowed returns if the ip is allowed by the blacklist.
-// Both IPv4 and IPv6 are accepted.
+// Allowed reports whether ip is allowed by the blacklist.
+// Both IPv4 and IPv6 are accepted. Invalid IPs are not allowed.
 func (bl *Blacklist) Allowed(ip string) bool {
 	addr, err := netip.ParseAddr(ip)
 	if err != nil {
@@ -187,7 +184,7 @@ func (bl *Blacklist) Allowed(ip string) bool {
 	return bl.AllowedAddr(addr)
 }
 
-// AllowedAddr returns if the addr is allowed by the blacklist.
+// AllowedAddr reports whether addr is allowed by the blacklist.
 // Both IPv4 and IPv6 are accepted.
 func (bl *Blacklist) AllowedAddr(addr netip.Addr) bool {
 	switch {
