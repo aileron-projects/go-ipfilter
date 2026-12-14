@@ -93,6 +93,10 @@ log.Fatal(http.Serve(ln, handler))
   `Allow` and `Disallow` return the first parse error.
 - `/0` matches all addresses of that family: `0.0.0.0/0` for IPv4, `::/0` for IPv6.
   IPv4 and IPv6 are matched separately.
+- IPv4-mapped IPv6 addresses (`::ffff:a.b.c.d`) are treated as IPv4 addresses,
+  both when adding and when checking. For example, `::ffff:10.1.2.3` matches `10.0.0.0/8`,
+  and `::ffff:10.0.0.0/104` is added as `10.0.0.0/8`.
+  Mapped prefixes shorter than 96 bits are added as IPv6 prefixes and do not match IPv4 addresses.
 - Invalid addresses passed to `Allowed` are always rejected, even by `Blacklist`.
 - Adding entries is not safe for concurrent use. Add all entries before checking addresses concurrently.
 
