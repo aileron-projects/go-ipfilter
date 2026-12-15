@@ -62,7 +62,8 @@ bl.Allowed("10.0.0.1")    // true
 ### Listener
 
 `WhitelistListener` and `BlacklistListener` wrap a `net.Listener`.
-Connections from disallowed remote IPs are closed immediately after `Accept`.
+Connections from disallowed remote IPs are closed immediately.
+`Accept` skips them and returns only allowed connections.
 
 ```go
 ln, err := net.Listen("tcp", ":8080")
